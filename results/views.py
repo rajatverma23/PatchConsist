@@ -39,23 +39,34 @@ def predictions_explorer(request):
     filter_conflict = request.GET.get('conflict') == 'true'
     filter_human = request.GET.get('human') == 'true'
     
+    total_predictions_count = 0
     if run:
-        predictions = Prediction.objects.filter(run=run)
+        predictions_queryset = Prediction.objects.filter(run=run)
         
         if filter_class:
-            predictions = predictions.filter(predicted_label_id=filter_class)
+            predictions_queryset = predictions_queryset.filter(predicted_label_id=filter_class)
         if filter_conflict:
-            predictions = predictions.filter(conflicts=True)
+            predictions_queryset = predictions_queryset.filter(conflicts=True)
         if filter_human:
             # Images that have a gold standard annotation
-            predictions = predictions.filter(image__annotations__is_gold=True).distinct()
+            predictions_queryset = predictions_queryset.filter(image__annotations__is_gold=True).distinct()
             
+        predictions_queryset = predictions_queryset.order_by('image__manuscript__title', 'image__page_number')
+        total_predictions_count = predictions_queryset.count()
+        
+        from django.core.paginator import Paginator
+        paginator = Paginator(predictions_queryset, 10)
+        page_number = request.GET.get('page')
+        page_obj = paginator.get_page(page_number)
+        predictions = page_obj
+        
     context = {
         'project': project,
         'active_project': project,
         'run': run,
         'runs': runs,
         'predictions': predictions,
+        'total_predictions_count': total_predictions_count,
         'labels': labels,
         'filter_class': filter_class,
         'filter_conflict': filter_conflict,

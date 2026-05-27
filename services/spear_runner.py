@@ -179,6 +179,11 @@ def run_cage_model(project, images, lfs, n_epochs=100, lr=0.01):
         for img_idx, img in enumerate(images):
             prob_row = proba[img_idx]
             
+            # Normalize to get conditional probabilities P(Y | L)
+            row_sum = np.sum(prob_row)
+            if row_sum > 0:
+                prob_row = prob_row / row_sum
+                
             # Map index probabilities to actual ProjectLabel
             top_k = []
             for idx, prob in enumerate(prob_row):

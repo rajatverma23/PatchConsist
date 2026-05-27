@@ -118,10 +118,13 @@ def execute_python_lf(lf, metadata):
             return None, 1.0, True, ""
             
         # Match label name to project label
-        try:
-            target_label = ProjectLabel.objects.get(project=lf.project, name__iexact=str(label_name).strip())
-            return target_label, confidence, False, ""
-        except ProjectLabel.DoesNotExist:
+        if not hasattr(lf, '_label_cache'):
+            lf._label_cache = {lbl.name.lower().strip(): lbl for lbl in lf.project.labels.all()}
+            
+        lbl_key = str(label_name).lower().strip()
+        if lbl_key in lf._label_cache:
+            return lf._label_cache[lbl_key], confidence, False, ""
+        else:
             return None, 0.0, True, f"Label '{label_name}' returned by LF does not exist in project."
             
     except Exception as e:

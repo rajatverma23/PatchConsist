@@ -33,8 +33,30 @@ def lf_list(request):
     
     lf_stats = {}
     if total_images > 0:
+        # Pre-fetch all gold annotations for this project to avoid DB queries inside loops
+        from annotations.models import Annotation
+        gold_annotations = {
+            anno.image_id: anno.label
+            for anno in Annotation.objects.filter(image__manuscript__project=project, is_gold=True).select_related('label')
+        }
+        
+        # Load all existing execution results from DB cache
+        existing_results = LFExecutionResult.objects.filter(lf__project=project, lf__active=True).select_related('predicted_label')
+        result_cache = {}
+        for r in existing_results:
+            result_cache[(r.lf_id, r.image_id)] = {
+                'predicted_label': r.predicted_label,
+                'confidence': r.confidence,
+                'abstain': r.abstain,
+                'error_message': r.error_message,
+                'execution_time': r.execution_time
+            }
+            
         # Precompute votes for conflict estimates
         votes = {img.id: [] for img in images}
+        
+        # Keep track of all outcomes in memory for the conflict pass to avoid duplicate evaluations
+        evaluated_outcomes = {}
         
         # Execute LFs on all images to get fresh stats
         for lf in lfs:
@@ -45,18 +67,42 @@ def lf_list(request):
             correct_count = 0
             gold_count = 0
             
+            results_to_create = []
+            
             for img in images:
-                res = execute_lf(lf, img)
+                # Check cache first
+                cached_res = result_cache.get((lf.id, img.id))
+                if cached_res is not None:
+                    res = cached_res
+                else:
+                    # Run and prepare to cache in DB
+                    res = execute_lf(lf, img)
+                    results_to_create.append(LFExecutionResult(
+                        image=img,
+                        lf=lf,
+                        predicted_label=res['predicted_label'],
+                        confidence=res['confidence'],
+                        abstain=res['abstain'],
+                        execution_time=res['execution_time'],
+                        error_message=res['error_message']
+                    ))
+                
+                evaluated_outcomes[(lf.id, img.id)] = res
+                
                 if not res['abstain']:
                     coverage_count += 1
                     votes[img.id].append(res['predicted_label'].id if res['predicted_label'] else None)
                     
-                    # Check empirical accuracy against gold standard
-                    gold_anno = img.annotations.filter(is_gold=True).first()
-                    if gold_anno:
+                    # Check empirical accuracy against gold standard in-memory
+                    gold_label = gold_annotations.get(img.id)
+                    if gold_label:
                         gold_count += 1
-                        if res['predicted_label'] == gold_anno.label:
+                        if res['predicted_label'] == gold_label:
                             correct_count += 1
+                            
+            # Bulk save new execution results
+            if results_to_create:
+                LFExecutionResult.objects.bulk_create(results_to_create, ignore_conflicts=True)
                             
             coverage = (coverage_count / total_images) * 100
             accuracy = (correct_count / gold_count * 100) if gold_count > 0 else None
@@ -79,8 +125,8 @@ def lf_list(request):
             non_abstain_count = 0
             
             for img in images:
-                res = execute_lf(lf, img)
-                if not res['abstain']:
+                res = evaluated_outcomes.get((lf.id, img.id))
+                if res and not res['abstain']:
                     non_abstain_count += 1
                     # Check if there's any other LF that voted on this image with a different label
                     img_votes = votes[img.id]

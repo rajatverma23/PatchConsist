@@ -2,3 +2,5 @@
 .env
 *.pyc*
 media/*
+data/*
+data/Manuscript ss-20260527T135734Z-3-001.zip

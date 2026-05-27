@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import transaction
 from django.urls import reverse
+from django.core.paginator import Paginator
 
 from projects.models import Project, FieldDefinition, ProjectLabel
 from .models import Manuscript, ManuscriptImage
@@ -24,21 +25,29 @@ def manuscript_workspace(request):
     manuscripts = project.manuscripts.all()
     
     # Filter images
-    images = ManuscriptImage.objects.filter(manuscript__project=project)
+    images_queryset = ManuscriptImage.objects.filter(manuscript__project=project).order_by('manuscript__title', 'page_number')
     
     filter_status = request.GET.get('status')
     if filter_status == 'annotated':
-        images = images.filter(annotations__isnull=False).distinct()
+        images_queryset = images_queryset.filter(annotations__isnull=False).distinct()
     elif filter_status == 'unannotated':
-        images = images.filter(annotations__isnull=True)
+        images_queryset = images_queryset.filter(annotations__isnull=True)
     elif filter_status == 'gold':
-        images = images.filter(annotations__is_gold=True).distinct()
+        images_queryset = images_queryset.filter(annotations__is_gold=True).distinct()
         
+    total_images_count = images_queryset.count()
+    
+    # Pagination
+    paginator = Paginator(images_queryset, 24)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+    
     context = {
         'project': project,
         'active_project': project,
         'manuscripts': manuscripts,
-        'images': images,
+        'images': page_obj,
+        'total_images_count': total_images_count,
         'filter_status': filter_status,
         'projects': Project.objects.filter(owner=request.user)
     }
