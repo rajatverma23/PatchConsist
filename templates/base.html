@@ -14,17 +14,17 @@
                 extend: {
                     colors: {
                         slate: {
-                            50: '#150E09',
-                            100: '#1F150D',
-                            200: '#3E2B1B',
-                            300: '#5D4028',
-                            400: '#7C5636',
-                            500: '#9B6B43',
-                            600: '#C7C5C1',
-                            700: '#EBE1D9',
-                            800: '#F5F0EC',
-                            900: '#F9F6F1',
-                            950: '#FDFBF9',
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            200: '#e2e8f0',
+                            300: '#cbd5e1',
+                            400: '#94a3b8',
+                            500: '#64748b',
+                            600: '#384357',
+                            700: '#222938',
+                            800: '#161b26',
+                            900: '#0b0f19',
+                            950: '#060814',
                         },
                         brand: {
                             50: '#FEF3C7',
@@ -68,60 +68,61 @@
             height: 8px;
         }
         ::-webkit-scrollbar-track {
-            background: #FDFBF9;
+            background: #060814;
         }
         ::-webkit-scrollbar-thumb {
-            background: #EBE1D9;
+            background: #161b26;
             border-radius: 4px;
         }
         ::-webkit-scrollbar-thumb:hover {
-            background: #C7C5C1;
+            background: #222938;
         }
         .glass-card {
-            background: rgba(253, 251, 249, 0.85) !important;
+            background: rgba(11, 15, 25, 0.65) !important;
             backdrop-filter: blur(12px);
-            border: 1px solid rgba(93, 64, 40, 0.08) !important;
-            box-shadow: 0 4px 6px -1px rgba(93, 64, 40, 0.03), 0 2px 4px -1px rgba(93, 64, 40, 0.02) !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3) !important;
         }
-        /* Color Overrides for Light Theme Headings */
+        /* Color Overrides for Headings */
         h1, h2, h3:not(nav *), h4:not(nav *), h5:not(nav *), h6:not(nav *) {
-            color: #3E2B1B !important;
+            color: #f1f5f9 !important;
         }
         /* High contrast overrides for forms */
         input, textarea, select {
-            color: #1F150D !important;
-            background-color: #ffffff !important;
-            border-color: #EBE1D9 !important;
+            color: #f1f5f9 !important;
+            background-color: rgba(11, 15, 25, 0.6) !important;
+            border-color: rgba(255, 255, 255, 0.1) !important;
         }
         input::placeholder, textarea::placeholder {
-            color: #9B6B43 !important;
+            color: #64748b !important;
         }
-        /* High contrast for white text outside dark elements */
-        .text-white:not(nav *, button *, .bg-brand-600 *, .bg-brand-500 *, .bg-accent-600 *, .bg-accent-500 *, button, a.px-4.py-2.bg-brand-600, .bg-emerald-500 *) {
-            color: #1F150D !important;
+        input:focus, textarea:focus, select:focus {
+            border-color: #D97706 !important;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.2) !important;
         }
         /* Nav bar link color overrides */
         nav a, nav button, nav span {
-            color: rgba(255, 255, 255, 0.85) !important;
+            color: rgba(241, 245, 249, 0.8) !important;
         }
         nav a:hover, nav button:hover {
             color: #ffffff !important;
-            background-color: rgba(255, 255, 255, 0.08) !important;
+            background-color: rgba(255, 255, 255, 0.05) !important;
         }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
 <body class="h-full flex flex-col">
     <!-- Navbar -->
-    <nav class="bg-[#5D4028] border-b border-[#3E2B1B] shrink-0">
+    <nav class="bg-slate-900 border-b border-slate-800 shrink-0">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16">
                 <div class="flex items-center gap-3">
                     <a href="{% url 'dashboard' %}" class="flex items-center gap-3">
                         <img src="{% static 'images/gyanbharatam-logo.png' %}" alt="Gyanbharatam Logo" class="h-9 w-auto object-contain">
-                        <div class="h-6 w-px bg-[#7C5636]/50"></div>
+                        <div class="h-6 w-px bg-slate-800"></div>
                         <img src="{% static 'images/bharatgen-logo.png' %}" alt="BharatGen Logo" class="h-7 w-auto object-contain bg-white/95 px-2 py-0.5 rounded-lg shadow-sm">
-                        <span class="text-sm font-semibold tracking-wider text-slate-100 uppercase ml-1 hidden lg:inline border-l border-[#7C5636]/50 pl-3">Paleography</span>
+                        <span class="text-sm font-semibold tracking-wider text-slate-100 uppercase ml-1 hidden lg:inline border-l border-slate-800 pl-3">Paleography</span>
                     </a>
                 </div>
                 
@@ -129,7 +130,7 @@
                     {% if user.is_authenticated %}
                         <!-- Project selector if active_project exists -->
                         {% if active_project %}
-                            <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#452F1D] border border-[#3E2B1B] text-sm font-medium">
+                            <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-sm font-medium">
                                 <span class="text-white/60">Project:</span>
                                 <span class="text-[#FEF3C7] font-semibold">{{ active_project.name }}</span>
                             </div>
@@ -140,9 +141,9 @@
                             <a href="{% url 'project_list' %}" class="text-sm font-medium text-white/80 hover:text-white transition-colors"><i class="fa-solid fa-folder mr-1.5"></i>Projects</a>
                             
                             <!-- User Menu -->
-                            <div class="h-8 w-px bg-[#7C5636]"></div>
+                            <div class="h-8 w-px bg-slate-800"></div>
                             <div class="flex items-center gap-2">
-                                <div class="w-8 h-8 rounded-full bg-[#7C5636] flex items-center justify-center text-sm font-semibold text-white/90">
+                                <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-sm font-semibold text-white/90">
                                     {{ user.username|slice:":1"|upper }}
                                 </div>
                                 <span class="hidden sm:inline text-sm font-medium text-white/90">{{ user.username }}</span>
