@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Run #{{ run.id }} Details - Gyanbharatam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Breadcrumbs/Back -->
+    <div class="flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+            <a href="/training/?project={{ project.id }}" class="hover:text-white transition-colors">Training Workspace</a>
+            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+            <span class="text-brand-500">Run #{{ run.id }} Details</span>
+        </div>
+        <a href="/training/?project={{ project.id }}" class="text-xs font-semibold text-slate-300 hover:text-white transition-colors">
+            <i class="fa-solid fa-circle-chevron-left mr-1"></i>Back to Training Workspace
+        </a>
+    </div>
+
+    <!-- Inject Status Panel (handles HTMX polling itself) -->
+    {% include 'training/_status_panel.html' %}
+</div>
+{% endblock %}

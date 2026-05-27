@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% block title %}Workspace - {{ project.name }} - Gyanbharatam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header/Filters -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+            <span class="text-xs font-semibold text-brand-500 uppercase tracking-widest">Workspace</span>
+            <h1 class="text-3xl font-bold tracking-tight text-white flex items-center gap-3">
+                <i class="fa-solid fa-book-open text-brand-500"></i>{{ project.name }}
+            </h1>
+        </div>
+        
+        <!-- Project Selector and Filters -->
+        <div class="flex flex-wrap items-center gap-3">
+            <form method="GET" action="{% url 'manuscript_workspace' %}" class="flex items-center gap-2">
+                <label for="proj_select" class="text-xs font-medium text-slate-400">Switch Project:</label>
+                <select id="proj_select" name="project" onchange="this.form.submit()" class="px-3 py-1.5 border border-slate-700 bg-slate-900 rounded-lg text-xs text-slate-200 focus:ring-brand-500 focus:border-brand-500">
+                    {% for p in projects %}
+                        <option value="{{ p.id }}" {% if p.id == project.id %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+
+            <div class="h-6 w-px bg-slate-800 hidden sm:block"></div>
+
+            <div class="flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
+                <a href="?project={{ project.id }}" class="px-3 py-1.5 rounded-md text-xs font-medium {% if not filter_status %}bg-brand-600 text-white shadow{% else %}text-slate-400 hover:text-white{% endif %}">All</a>
+                <a href="?project={{ project.id }}&status=annotated" class="px-3 py-1.5 rounded-md text-xs font-medium {% if filter_status == 'annotated' %}bg-brand-600 text-white shadow{% else %}text-slate-400 hover:text-white{% endif %}">Annotated</a>
+                <a href="?project={{ project.id }}&status=unannotated" class="px-3 py-1.5 rounded-md text-xs font-medium {% if filter_status == 'unannotated' %}bg-brand-600 text-white shadow{% else %}text-slate-400 hover:text-white{% endif %}">Unannotated</a>
+                <a href="?project={{ project.id }}&status=gold" class="px-3 py-1.5 rounded-md text-xs font-medium {% if filter_status == 'gold' %}bg-emerald-600 text-white shadow{% else %}text-slate-400 hover:text-emerald-400{% endif %}">Gold</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick action links for the workspace -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <a href="{% url 'project_settings' project.id %}" class="glass-card p-4 rounded-xl flex items-center gap-3 hover:border-brand-500/20 hover:bg-slate-900/40 transition-all text-sm font-semibold text-slate-200">
+            <i class="fa-solid fa-sliders text-brand-500 text-lg"></i>
+            <span>Project Settings</span>
+        </a>
+        <a href="{% url 'lf_list' %}?project={{ project.id }}" class="glass-card p-4 rounded-xl flex items-center gap-3 hover:border-brand-500/20 hover:bg-slate-900/40 transition-all text-sm font-semibold text-slate-200">
+            <i class="fa-solid fa-square-poll-horizontal text-brand-500 text-lg"></i>
+            <span>Labeling Functions</span>
+        </a>
+        <a href="{% url 'training_workspace' %}?project={{ project.id }}" class="glass-card p-4 rounded-xl flex items-center gap-3 hover:border-brand-500/20 hover:bg-slate-900/40 transition-all text-sm font-semibold text-slate-200">
+            <i class="fa-solid fa-graduation-cap text-brand-500 text-lg"></i>
+            <span>Training & Runs</span>
+        </a>
+        <a href="{% url 'predictions_explorer' %}?project={{ project.id }}" class="glass-card p-4 rounded-xl flex items-center gap-3 hover:border-brand-500/20 hover:bg-slate-900/40 transition-all text-sm font-semibold text-slate-200">
+            <i class="fa-solid fa-chart-line text-brand-500 text-lg"></i>
+            <span>Predictions Explorer</span>
+        </a>
+    </div>
+
+    <!-- Main Workspace Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
+        <!-- Sidebar - Manuscripts List & Upload Form -->
+        <div class="space-y-6">
+            <!-- Upload Box -->
+            <div class="glass-card p-6 rounded-2xl space-y-4">
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-up text-brand-500"></i>Upload Manuscript
+                </h3>
+                <form method="POST" action="{% url 'manuscript_upload' project.id %}" enctype="multipart/form-data" class="space-y-3">
+                    {% csrf_token %}
+                    <div>
+                        <label for="up_title" class="block text-[10px] font-semibold text-slate-400 uppercase tracking-widest mb-1">Title / ID</label>
+                        <input type="text" id="up_title" name="title" required placeholder="e.g. Grantha Samhita Vol 1" class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500 text-xs">
+                    </div>
+                    <div>
+                        <label for="up_desc" class="block text-[10px] font-semibold text-slate-400 uppercase tracking-widest mb-1">Remarks</label>
+                        <textarea id="up_desc" name="description" rows="2" placeholder="Source, language details..." class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500 text-xs"></textarea>
+                    </div>
+                    <div>
+                        <label for="up_file" class="block text-[10px] font-semibold text-slate-400 uppercase tracking-widest mb-1">PDF or Image File</label>
+                        <input type="file" id="up_file" name="file" required accept=".pdf,image/*" class="w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-slate-300 hover:file:bg-slate-700 cursor-pointer">
+                        <span class="text-[10px] text-slate-500 mt-1 block">Supports PDF, JPG, PNG, TIFF</span>
+                    </div>
+                    <button type="submit" class="w-full py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-lg font-semibold text-xs transition-colors">
+                        Upload & Extract
+                    </button>
+                </form>
+            </div>
+
+            <!-- Uploaded Manuscripts List -->
+            <div class="glass-card p-6 rounded-2xl space-y-4">
+                <h3 class="text-sm font-bold text-white"><i class="fa-solid fa-list mr-2 text-slate-500"></i>Manuscripts</h3>
+                <div class="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                    {% for ms in manuscripts %}
+                        <div class="p-3 rounded-xl bg-slate-900/40 border border-slate-800/80">
+                            <span class="text-xs font-bold text-slate-200 block truncate">{{ ms.title }}</span>
+                            <span class="text-[10px] text-slate-500 mt-0.5 block">{{ ms.images.count }} pages &bull; {{ ms.uploaded_at|date:"M d, Y" }}</span>
+                        </div>
+                    {% empty %}
+                        <div class="text-center py-6 text-slate-600 text-xs">No manuscripts uploaded yet.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Area - Folio Grid -->
+        <div class="lg:col-span-3 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-white uppercase tracking-widest"><i class="fa-solid fa-images mr-2 text-slate-500"></i>Extracted Folios ({{ images.count }})</h3>
+            </div>
+            
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                {% for img in images %}
+                    <a href="{% url 'image_detail' img.id %}" class="glass-card rounded-2xl overflow-hidden hover:border-brand-500/40 transition-all flex flex-col group relative">
+                        <!-- Badge Overlay -->
+                        <div class="absolute top-2 left-2 z-10 flex flex-col gap-1.5">
+                            {% if img.annotations.all %}
+                                {% if img.annotations.first.is_gold %}
+                                    <span class="px-1.5 py-0.5 rounded bg-emerald-500/90 text-[8px] font-bold text-slate-950 uppercase tracking-widest flex items-center gap-0.5 shadow-md">
+                                        <i class="fa-solid fa-award"></i>Gold
+                                    </span>
+                                {% else %}
+                                    <span class="px-1.5 py-0.5 rounded bg-brand-500/90 text-[8px] font-bold text-slate-950 uppercase tracking-widest shadow-md">
+                                        Annotated
+                                    </span>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+
+                        <!-- Image Thumbnail -->
+                        <div class="aspect-[4/3] w-full bg-slate-900 overflow-hidden border-b border-slate-900/60 relative">
+                            <img src="{{ img.image.url }}" alt="Page {{ img.page_number }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        </div>
+
+                        <!-- Metadata details -->
+                        <div class="p-3 flex-1 flex flex-col justify-between space-y-2">
+                            <div>
+                                <span class="text-[10px] text-slate-500 font-bold block truncate">{{ img.manuscript.title }}</span>
+                                <span class="text-xs font-semibold text-slate-200 mt-0.5 block">Page {{ img.page_number }}</span>
+                            </div>
+                            
+                            <!-- Dynamic Metadata Preview -->
+                            <div class="text-[10px] text-slate-400 space-y-0.5 border-t border-slate-900/40 pt-1">
+                                {% for key, val in img.metadata.items %}
+                                    {% if forloop.counter <= 2 %}
+                                        <div class="truncate">
+                                            <span class="text-slate-500">{{ key }}:</span> {{ val }}
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </a>
+                {% empty %}
+                    <div class="glass-card p-12 rounded-2xl text-center col-span-full text-slate-500">
+                        <i class="fa-solid fa-file-image text-3xl mb-3 block text-slate-700"></i>
+                        No images found matching filter. Upload a manuscript to populate this workspace.
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

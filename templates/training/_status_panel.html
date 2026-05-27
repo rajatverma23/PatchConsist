@@ -1,0 +1,92 @@
+{% load custom_filters %}
+
+<div class="space-y-6" id="run_status_container"
+     {% if run.status == 'queued' or run.status == 'running' %}
+     hx-get="{% url 'run_detail_status' run.id %}"
+     hx-trigger="every 2s"
+     hx-target="#run_status_container"
+     hx-swap="outerHTML"
+     {% endif %}>
+     
+    <!-- Status Header Card -->
+    <div class="glass-card p-6 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-500">Run ID: #{{ run.id }}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400 font-mono uppercase">{{ run.spear_approach }}</span>
+            </div>
+            <h2 class="text-xl font-bold text-white mt-1">{{ run.dataset.name }}</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Target: {{ run.dataset.project.name }} &bull; Created {{ run.created_at|date:"M d, Y H:i:s" }}</p>
+        </div>
+        
+        <div class="flex items-center gap-4">
+            <span class="px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-widest border
+                {% if run.status == 'completed' %}bg-emerald-500/10 text-emerald-400 border-emerald-500/20
+                {% elif run.status == 'failed' %}bg-red-500/10 text-red-400 border-red-500/20
+                {% elif run.status == 'running' %}bg-yellow-500/10 text-yellow-400 border-yellow-500/20 animate-pulse
+                {% else %}bg-slate-800 text-slate-400 border-slate-700{% endif %}">
+                Status: {{ run.status }}
+            </span>
+            
+            {% if run.status == 'completed' %}
+                <a href="/results/?run={{ run.id }}" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs shadow-md shadow-brand-600/20 transition-colors">
+                    Explore Predictions
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Metrics Cards Grid -->
+    {% if run.status == 'completed' and run.metrics %}
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="glass-card p-4 rounded-xl">
+                <span class="text-[10px] text-slate-500 uppercase font-semibold block">Total Instances</span>
+                <span class="text-xl font-bold text-slate-200 mt-1 block">{{ run.metrics.total_instances }}</span>
+            </div>
+            <div class="glass-card p-4 rounded-xl">
+                <span class="text-[10px] text-slate-500 uppercase font-semibold block">Coverage Rate</span>
+                <span class="text-xl font-bold text-slate-200 mt-1 block">{{ run.metrics.coverage_rate|multiply:100|floatformat:1 }}%</span>
+            </div>
+            <div class="glass-card p-4 rounded-xl">
+                <span class="text-[10px] text-slate-500 uppercase font-semibold block">Conflict Rate</span>
+                <span class="text-xl font-bold text-yellow-400 mt-1 block">{{ run.metrics.conflict_rate|multiply:100|floatformat:1 }}%</span>
+            </div>
+            <div class="glass-card p-4 rounded-xl">
+                <span class="text-[10px] text-slate-500 uppercase font-semibold block">Empirical Accuracy</span>
+                <span class="text-xl font-bold text-emerald-400 mt-1 block">
+                    {% if run.metrics.accuracy is not None %}
+                        {{ run.metrics.accuracy|multiply:100|floatformat:1 }}%
+                        <span class="text-[9px] text-slate-500 font-normal block mt-0.5">evaluated on {{ run.metrics.gold_instances }} gold folios</span>
+                    {% else %}
+                        N/A
+                        <span class="text-[9px] text-slate-500 font-normal block mt-0.5">no gold folios present</span>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- Error message if failed -->
+    {% if run.status == 'failed' and run.error_message %}
+        <div class="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 space-y-1">
+            <span class="font-bold text-sm block">Execution Failed!</span>
+            <p class="text-xs text-red-300">{{ run.error_message }}</p>
+        </div>
+    {% endif %}
+
+    <!-- Log Console -->
+    <div class="glass-card p-6 rounded-2xl space-y-3">
+        <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+            <i class="fa-solid fa-terminal text-brand-500"></i>Execution Logs Console
+        </h3>
+        <pre class="w-full p-4 rounded-xl bg-slate-950/80 border border-slate-900 font-mono text-xs text-slate-300 h-64 overflow-y-auto shadow-inner whitespace-pre-wrap select-text scrollbar-thin" id="logConsole">{{ run.logs }}</pre>
+    </div>
+</div>
+
+<script>
+    // Keep logs scrolled to the bottom during live runs
+    const consoleBox = document.getElementById('logConsole');
+    if (consoleBox) {
+        consoleBox.scrollTop = consoleBox.scrollHeight;
+    }
+</script>

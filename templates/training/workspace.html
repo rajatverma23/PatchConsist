@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+{% block title %}Training Runs - {{ project.name }} - Gyanbharatam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex items-center justify-between">
+        <div>
+            <span class="text-xs font-semibold text-brand-500 uppercase tracking-widest">Weak Supervision training</span>
+            <h1 class="text-3xl font-bold tracking-tight text-white flex items-center gap-3">
+                <i class="fa-solid fa-graduation-cap text-brand-500"></i>SPEAR Model Training
+            </h1>
+        </div>
+        <a href="/manuscripts/?project={{ project.id }}" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-slate-200 transition-all">
+            <i class="fa-solid fa-arrow-left mr-1.5"></i>Back to Workspace
+        </a>
+    </div>
+
+    <!-- Layout Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+        <!-- Configuration Column (lg:col-span-1) -->
+        <div class="glass-card p-6 rounded-2xl space-y-4">
+            <h2 class="text-lg font-bold text-white"><i class="fa-solid fa-sliders text-brand-500 mr-2"></i>Configure Dataset</h2>
+            <p class="text-xs text-slate-400">Define the subset of folios and active labeling functions to train or aggregate labels.</p>
+            
+            <form method="POST" action="{% url 'run_create' project.id %}" class="space-y-4">
+                {% csrf_token %}
+                <div>
+                    <label for="ds_name" class="block text-xs font-semibold text-slate-400 mb-1">Dataset Name</label>
+                    <input type="text" id="ds_name" name="name" required placeholder="e.g. Full Project Aggregation" class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500 text-xs">
+                </div>
+                
+                <div>
+                    <label for="ds_desc" class="block text-xs font-semibold text-slate-400 mb-1">Description</label>
+                    <textarea id="ds_desc" name="description" rows="2" placeholder="Describe this run context..." class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500 text-xs"></textarea>
+                </div>
+
+                <div>
+                    <label for="spear_approach" class="block text-xs font-semibold text-slate-400 mb-1">SPEAR Approach</label>
+                    <select id="spear_approach" name="spear_approach" class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-xs focus:ring-brand-500">
+                        <option value="majority_vote">Majority Vote (Simple Baseline)</option>
+                        <option value="cage">CAGE (SPEAR Graphical Model)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="image_selection" class="block text-xs font-semibold text-slate-400 mb-1">Folio Images Selection</label>
+                    <select id="image_selection" name="image_selection" class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-xs focus:ring-brand-500">
+                        <option value="all">All Folios in Project</option>
+                        <option value="labelled">Annotated Folios Only</option>
+                        <option value="unlabelled">Unannotated Folios Only</option>
+                        <option value="gold">Gold Standard Verified Folios Only</option>
+                    </select>
+                </div>
+
+                <!-- Labeling Functions Checklist -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold text-slate-400">Select Labeling Functions</label>
+                    <div class="p-3 rounded-lg border border-slate-800 bg-slate-950/40 max-h-[150px] overflow-y-auto space-y-2">
+                        {% for lf in lfs %}
+                            <div class="flex items-start gap-2">
+                                <input type="checkbox" id="lf_{{ lf.id }}" name="selected_lfs" value="{{ lf.id }}" checked class="w-4 h-4 rounded border-slate-700 bg-slate-950 text-brand-500 focus:ring-brand-500 mt-0.5 cursor-pointer">
+                                <label for="lf_{{ lf.id }}" class="text-xs text-slate-300 cursor-pointer select-none">
+                                    <span class="font-semibold block text-slate-200">{{ lf.name }}</span>
+                                    <span class="text-[10px] text-slate-500 block">Target: {{ lf.target_label.name }}</span>
+                                </label>
+                            </div>
+                        {% empty %}
+                            <div class="text-center py-4 text-slate-500 text-xs">No active labeling functions available. Please define and activate functions in the Labeling Functions section.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <button type="submit" {% if not lfs %}disabled{% endif %} class="w-full py-2.5 bg-brand-600 hover:bg-brand-500 disabled:bg-slate-800 disabled:text-slate-600 disabled:cursor-not-allowed text-white rounded-lg font-bold text-xs shadow-md shadow-brand-600/20 transition-all">
+                    <i class="fa-solid fa-play mr-1.5"></i>Start Training Run
+                </button>
+            </form>
+        </div>
+
+        <!-- History/List Column (lg:col-span-2) -->
+        <div class="lg:col-span-2 space-y-6">
+            <div class="glass-card p-6 rounded-2xl space-y-4">
+                <h2 class="text-lg font-bold text-white"><i class="fa-solid fa-clock-rotate-left text-slate-500 mr-2"></i>Training Run History</h2>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="border-b border-slate-900 text-slate-500 uppercase tracking-widest font-bold">
+                                <th class="py-3 px-4">Run ID</th>
+                                <th class="py-3 px-4">Dataset</th>
+                                <th class="py-3 px-4">Approach</th>
+                                <th class="py-3 px-4">Status</th>
+                                <th class="py-3 px-4">Stats</th>
+                                <th class="py-3 px-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-900/60">
+                            {% for run in runs %}
+                                <tr class="hover:bg-slate-900/10 transition-all">
+                                    <td class="py-3.5 px-4 font-bold text-white">#{{ run.id }}</td>
+                                    <td class="py-3.5 px-4">
+                                        <span class="font-semibold block text-slate-300">{{ run.dataset.name }}</span>
+                                        <span class="text-[10px] text-slate-500 block">Created: {{ run.created_at|date:"M d, H:i" }}</span>
+                                    </td>
+                                    <td class="py-3.5 px-4">
+                                        <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400 font-mono uppercase">{{ run.spear_approach }}</span>
+                                    </td>
+                                    <td class="py-3.5 px-4">
+                                        <span class="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider
+                                            {% if run.status == 'completed' %}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
+                                            {% elif run.status == 'failed' %}bg-red-500/10 text-red-400 border border-red-500/20
+                                            {% elif run.status == 'running' %}bg-yellow-500/10 text-yellow-400 border border-yellow-500/20 animate-pulse
+                                            {% else %}bg-slate-800 text-slate-400 border border-slate-700{% endif %}">
+                                            {{ run.status }}
+                                        </span>
+                                    </td>
+                                    <td class="py-3.5 px-4 text-slate-400 font-mono text-[10px] space-y-0.5">
+                                        {% if run.status == 'completed' and run.metrics %}
+                                            <div>Cov: {{ run.metrics.coverage_rate|multiply:100|floatformat:1 }}%</div>
+                                            <div>Con: {{ run.metrics.conflict_rate|multiply:100|floatformat:1 }}%</div>
+                                        {% else %}
+                                            <span class="text-slate-600">--</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="py-3.5 px-4 text-right">
+                                        <div class="flex gap-2 justify-end">
+                                            <a href="{% url 'run_detail' run.id %}" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors">
+                                                Logs
+                                            </a>
+                                            {% if run.status == 'completed' %}
+                                                <a href="/results/?run={{ run.id }}" class="px-3 py-1.5 rounded bg-brand-950/40 text-brand-400 border border-brand-500/25 hover:bg-brand-500 hover:text-white transition-all">
+                                                    View predictions
+                                                </a>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="6" class="text-center py-12 text-slate-500">No training runs executed yet. Fill in the form on the left to initialize model learning.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

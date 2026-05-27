@@ -1,0 +1,460 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+{% block title %}Labeling Functions - {{ project.name }} - Gyanbharatam{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex items-center justify-between">
+        <div>
+            <span class="text-xs font-semibold text-brand-500 uppercase tracking-widest">Weak Supervision</span>
+            <h1 class="text-3xl font-bold tracking-tight text-white flex items-center gap-3">
+                <i class="fa-solid fa-square-poll-horizontal text-brand-500"></i>Labeling Functions (LFs)
+            </h1>
+        </div>
+        <div class="flex gap-2">
+            <a href="{% url 'lf_test' project.id %}" class="px-4 py-2 rounded-lg bg-accent-600 hover:bg-accent-500 text-sm font-semibold text-white shadow shadow-accent-600/20 transition-all">
+                <i class="fa-solid fa-flask mr-1.5"></i>Test LFs Playground
+            </a>
+            <a href="{% url 'manuscript_workspace' %}?project={{ project.id }}" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-slate-200 transition-all">
+                <i class="fa-solid fa-arrow-left mr-1.5"></i>Back to Workspace
+            </a>
+        </div>
+    </div>
+
+    <!-- Main Content Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+        <!-- Left Column: Add LF Form (lg:col-span-1) -->
+        <div class="glass-card p-6 rounded-2xl space-y-4">
+            <h2 id="form_title" class="text-lg font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-plus text-brand-500"></i>Create LF
+            </h2>
+            
+            <!-- Mode Tabs Selector -->
+            <div class="flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
+                <button type="button" onclick="switchLFMode('rule')" id="tab_rule" class="flex-1 py-1.5 rounded-md text-xs font-semibold bg-brand-600 text-white shadow">
+                    Rule Builder
+                </button>
+                <button type="button" onclick="switchLFMode('python')" id="tab_python" class="flex-1 py-1.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white">
+                    Python Code
+                </button>
+            </div>
+
+            <!-- Form -->
+            <form id="lf_form" method="POST" action="{% url 'lf_create' project.id %}" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="mode" id="lf_mode" value="rule">
+                
+                <div>
+                    <label for="lf_name" class="block text-xs font-semibold text-slate-400 mb-1">Function Name</label>
+                    <input type="text" id="lf_name" name="name" required placeholder="e.g. lf_region_south_india" class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500 text-xs">
+                </div>
+                
+                <div>
+                    <label for="lf_desc" class="block text-xs font-semibold text-slate-400 mb-1">Description</label>
+                    <textarea id="lf_desc" name="description" rows="2" placeholder="e.g. Label Grantha if region is South India..." class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500 text-xs"></textarea>
+                </div>
+
+                <div>
+                    <label for="lf_target" class="block text-xs font-semibold text-slate-400 mb-1">Target Label Class</label>
+                    <select id="lf_target" name="target_label" required class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-xs focus:ring-brand-500">
+                        <option value="" disabled selected>-- Select Target Label --</option>
+                        {% for lbl in labels %}
+                            <option value="{{ lbl.id }}">{{ lbl.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- RULE BUILDER pane -->
+                <div id="pane_rule" class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs font-semibold text-slate-400">Rules (AND Logic)</label>
+                        <button type="button" onclick="addRuleRow()" class="text-brand-500 hover:text-brand-400 text-xs font-semibold"><i class="fa-solid fa-plus-circle mr-0.5"></i>Add Condition</button>
+                    </div>
+                    
+                    <div id="rules_container" class="space-y-2">
+                        <!-- Default first row -->
+                        <div class="grid grid-cols-12 gap-2 items-center rule-row">
+                            <div class="col-span-5">
+                                <select name="rule_field" required class="w-full px-2 py-1.5 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-[10px] focus:ring-brand-500">
+                                    <option value="" disabled selected>Field</option>
+                                    {% for f in fields %}
+                                        <option value="{{ f.id }}">{{ f.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-span-3">
+                                <select name="rule_operator" required class="w-full px-2 py-1.5 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-[10px] focus:ring-brand-500">
+                                    <option value="equals">Equals</option>
+                                    <option value="contains">Contains</option>
+                                    <option value="in_range">Range</option>
+                                </select>
+                            </div>
+                            <div class="col-span-4">
+                                <input type="text" name="rule_value" required placeholder="Value" class="w-full px-2 py-1.5 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500 text-[10px]">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PYTHON CODE pane -->
+                <div id="pane_python" class="space-y-3 hidden">
+                    <!-- AI Assistant Section -->
+                    <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                        <label for="ai_prompt" class="block text-[10px] font-bold text-brand-400 uppercase tracking-widest flex items-center gap-1.5">
+                            <i class="fa-solid fa-wand-magic-sparkles text-brand-400"></i> AI Python Function Generator
+                        </label>
+                        <textarea id="ai_prompt" rows="2" placeholder="Describe logic, e.g. 'if Region contains South India and Century is 14 or older...'" class="w-full px-2.5 py-1.5 border border-slate-700 bg-slate-950/80 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500 text-[10px]"></textarea>
+                        
+                        <div id="ai_error" class="text-[9px] text-red-400 hidden"></div>
+                        
+                        <button type="button" onclick="generateAICode()" id="btn_generate_ai" class="w-full py-1.5 rounded bg-brand-600 hover:bg-brand-500 text-white font-semibold text-[10px] transition-all flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-cog"></i> Generate Python Code
+                        </button>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="lf_code" class="block text-xs font-semibold text-slate-400">Python Function Body</label>
+                        <span class="text-[10px] text-slate-500 block">Must define `lf(metadata)` returning target label string or `None` to abstain. Sandbox restricts file and network APIs.</span>
+                        <textarea id="lf_code" name="code" rows="8" class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 font-mono text-xs focus:ring-brand-500">def lf(metadata):
+    region = metadata.get('Region', '').strip().lower()
+    century = float(metadata.get('Century', 0) or 0)
+    
+    if 'south india' in region and century <= 15:
+        return 'Grantha'
+        
+    return None</textarea>
+                    </div>
+                </div>
+
+                <button type="submit" id="btn_submit_lf" class="w-full py-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg font-bold text-xs shadow-md shadow-brand-600/20 transition-all">
+                    Create Labeling Function
+                </button>
+                <button type="button" id="btn_cancel_edit" onclick="cancelEditLF()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-bold text-xs transition-all hidden mt-2">
+                    Cancel Edit
+                </button>
+            </form>
+        </div>
+
+        <!-- Right Column: LFs List & Summary (lg:col-span-2) -->
+        <div class="lg:col-span-2 space-y-6">
+            <div class="glass-card p-6 rounded-2xl space-y-4">
+                <h2 class="text-lg font-bold text-white"><i class="fa-solid fa-list-check mr-2 text-slate-500"></i>Active Labeling Functions ({{ lfs.count }})</h2>
+                
+                <div class="space-y-4 mt-4">
+                    {% for lf in lfs %}
+                        <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
+                            <!-- LF Info & Stats -->
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-950/40">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h3 class="font-bold text-sm text-white">{{ lf.name }}</h3>
+                                        <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400 font-mono capitalize">{{ lf.mode }}</span>
+                                    </div>
+                                    <p class="text-xs text-slate-400 mt-0.5">{{ lf.description }}</p>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <script type="application/json" id="lf-data-{{ lf.id }}">
+                                        {
+                                            "id": {{ lf.id }},
+                                            "name": "{{ lf.name|escapejs }}",
+                                            "description": "{{ lf.description|escapejs }}",
+                                            "target_label": {{ lf.target_label.id }},
+                                            "mode": "{{ lf.mode|escapejs }}",
+                                            "code": "{{ lf.code|escapejs }}",
+                                            "rules": {% if lf.rules %}{{ lf.rules|safe }}{% else %}[]{% endif %}
+                                        }
+                                    </script>
+                                    <button type="button" 
+                                            onclick="startEditLF({{ lf.id }})"
+                                            class="text-slate-500 hover:text-brand-400 p-1.5 transition-colors" 
+                                            title="Edit LF">
+                                        <i class="fa-solid fa-pen-to-square text-sm"></i>
+                                    </button>
+                                    <a href="{% url 'lf_toggle' lf.id %}" class="px-2.5 py-1 rounded-lg text-xs font-semibold {% if lf.active %}bg-brand-950/50 text-brand-400 border border-brand-500/25{% else %}bg-slate-800 text-slate-500 border border-slate-700{% endif %}">
+                                        {% if lf.active %}Active{% else %}Inactive{% endif %}
+                                    </a>
+                                    <a href="{% url 'lf_delete' lf.id %}" class="text-slate-500 hover:text-red-400 p-1.5 transition-colors" title="Delete LF">
+                                        <i class="fa-solid fa-trash-can text-sm"></i>
+                                    </a>
+                                </div>
+                            </div>
+
+                            <!-- Metrics Box -->
+                            {% if lf.active %}
+                                {% with stats=lf_stats|dict_key:lf.id %}
+                                <div class="grid grid-cols-3 gap-2 text-center py-2 bg-slate-950/30 rounded-xl">
+                                    <div>
+                                        <span class="text-[10px] text-slate-500 block uppercase font-semibold">Coverage</span>
+                                        <span class="text-xs font-bold text-slate-200">{{ stats.coverage|floatformat:1 }}%</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-[10px] text-slate-500 block uppercase font-semibold">Conflicts</span>
+                                        <span class="text-xs font-bold text-yellow-400">{{ stats.conflict|floatformat:1 }}%</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-[10px] text-slate-500 block uppercase font-semibold">Empirical Acc</span>
+                                        <span class="text-xs font-bold text-emerald-400">
+                                            {% if stats.accuracy is not None %}{{ stats.accuracy|floatformat:1 }}%{% else %}N/A{% endif %}
+                                        </span>
+                                    </div>
+                                </div>
+                                {% endwith %}
+                            {% endif %}
+
+                            <!-- Definition Details -->
+                            <div class="p-3 bg-slate-950/50 rounded-xl font-mono text-[10px] text-slate-400">
+                                <span class="text-slate-600 block mb-1">Target Class: <span class="text-slate-300 font-semibold" style="color: {{ lf.target_label.color }}">{{ lf.target_label.name }}</span></span>
+                                {% if lf.mode == 'rule' %}
+                                    <span class="text-slate-600">Rules:</span>
+                                    <div class="mt-1 space-y-0.5 pl-2">
+                                        {% for rule in lf.rules %}
+                                            <div>If <span class="text-brand-400">{{ rule.field }}</span> <span class="text-slate-300">{{ rule.operator }}</span> "<span class="text-emerald-400">{{ rule.value }}</span>"</div>
+                                        {% endfor %}
+                                    </div>
+                                {% else %}
+                                    <span class="text-slate-600 block">Python Code:</span>
+                                    <pre class="overflow-x-auto text-[9px] text-slate-300 max-h-[100px] mt-1 pl-2 scrollbar-thin">{{ lf.code }}</pre>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% empty %}
+                        <div class="text-center py-12 text-slate-500 text-sm">No labeling functions configured yet. Add your first function using the builder in the left column.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Template for adding rules row -->
+<div id="rule_row_template" class="hidden">
+    <div class="grid grid-cols-12 gap-2 items-center rule-row mt-2">
+        <div class="col-span-5">
+            <select name="rule_field" required class="w-full px-2 py-1.5 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-[10px] focus:ring-brand-500">
+                <option value="" disabled selected>Field</option>
+                {% for f in fields %}
+                    <option value="{{ f.id }}">{{ f.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-span-3">
+            <select name="rule_operator" required class="w-full px-2 py-1.5 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-[10px] focus:ring-brand-500">
+                <option value="equals">Equals</option>
+                <option value="contains">Contains</option>
+                <option value="in_range">Range</option>
+            </select>
+        </div>
+        <div class="col-span-3">
+            <input type="text" name="rule_value" required placeholder="Value" class="w-full px-2 py-1.5 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500 text-[10px]">
+        </div>
+        <div class="col-span-1 text-center">
+            <button type="button" onclick="this.closest('.rule-row').remove()" class="text-red-500 hover:text-red-400"><i class="fa-solid fa-circle-minus"></i></button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function switchLFMode(mode) {
+        document.getElementById('lf_mode').value = mode;
+        const tabRule = document.getElementById('tab_rule');
+        const tabPython = document.getElementById('tab_python');
+        const paneRule = document.getElementById('pane_rule');
+        const panePython = document.getElementById('pane_python');
+        const ruleInputs = paneRule.querySelectorAll('select, input');
+        
+        if (mode === 'rule') {
+            tabRule.className = "flex-1 py-1.5 rounded-md text-xs font-semibold bg-brand-600 text-white shadow";
+            tabPython.className = "flex-1 py-1.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white";
+            paneRule.classList.remove('hidden');
+            panePython.classList.add('hidden');
+            ruleInputs.forEach(el => el.setAttribute('required', ''));
+        } else {
+            tabPython.className = "flex-1 py-1.5 rounded-md text-xs font-semibold bg-brand-600 text-white shadow";
+            tabRule.className = "flex-1 py-1.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white";
+            panePython.classList.remove('hidden');
+            paneRule.classList.add('hidden');
+            ruleInputs.forEach(el => el.removeAttribute('required'));
+        }
+    }
+
+    function addRuleRow() {
+        const container = document.getElementById('rules_container');
+        const template = document.getElementById('rule_row_template').firstElementChild.cloneNode(true);
+        container.appendChild(template);
+    }
+
+    async function generateAICode() {
+        const promptInput = document.getElementById('ai_prompt');
+        const targetSelect = document.getElementById('lf_target');
+        const codeTextarea = document.getElementById('lf_code');
+        const btn = document.getElementById('btn_generate_ai');
+        const errorDiv = document.getElementById('ai_error');
+        
+        const prompt = promptInput.value.trim();
+        const targetLabel = targetSelect.value;
+        
+        if (!targetLabel) {
+            alert('Please select a Target Label Class first so the AI knows what to return.');
+            targetSelect.focus();
+            return;
+        }
+        
+        if (!prompt) {
+            alert('Please describe your labeling function logic in the prompt input field.');
+            promptInput.focus();
+            return;
+        }
+        
+        errorDiv.classList.add('hidden');
+        btn.disabled = true;
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Generating code...';
+        
+        try {
+            const response = await fetch('{% url "generate_lf_code" project.id %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({
+                    prompt: prompt,
+                    target_label: targetLabel,
+                    existing_code: codeTextarea.value
+                })
+            });
+            
+            const data = await response.json();
+            if (response.ok && data.code) {
+                codeTextarea.value = data.code;
+                promptInput.value = ''; // clear prompt
+            } else {
+                errorDiv.textContent = data.error || 'An error occurred during generation.';
+                errorDiv.classList.remove('hidden');
+            }
+        } catch (err) {
+            errorDiv.textContent = 'Network or server communication error.';
+            errorDiv.classList.remove('hidden');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    }
+
+    const originalAction = "{% url 'lf_create' project.id %}";
+
+    function startEditLF(id) {
+        const data = JSON.parse(document.getElementById(`lf-data-${id}`).textContent);
+        const name = data.name;
+        const desc = data.description;
+        const targetId = data.target_label;
+        const mode = data.mode;
+        const code = data.code;
+        const rules = data.rules;
+
+        // Change Form title and action
+        document.getElementById('form_title').innerHTML = '<i class="fa-solid fa-pen-to-square text-brand-400"></i> Edit LF: ' + name;
+        const form = document.getElementById('lf_form');
+        form.action = "{% url 'lf_edit' 0 %}".replace('/0/', `/${id}/`);
+        
+        // Change submit button and show cancel button
+        document.getElementById('btn_submit_lf').textContent = 'Update Labeling Function';
+        document.getElementById('btn_cancel_edit').classList.remove('hidden');
+        
+        // Fill name, description, and target
+        document.getElementById('lf_name').value = name;
+        document.getElementById('lf_desc').value = desc;
+        document.getElementById('lf_target').value = targetId;
+        
+        // Switch tab mode
+        switchLFMode(mode);
+        
+        // Scroll form into view
+        form.scrollIntoView({ behavior: 'smooth' });
+        
+        if (mode === 'python') {
+            document.getElementById('lf_code').value = code;
+        } else {
+            // Fill rules
+            try {
+                const container = document.getElementById('rules_container');
+                container.innerHTML = ''; // clear default
+                
+                if (!rules || rules.length === 0) {
+                    addRuleRow();
+                } else {
+                    rules.forEach((rule, index) => {
+                        const tempRow = document.getElementById('rule_row_template').firstElementChild.cloneNode(true);
+                        
+                        const fieldSelect = tempRow.querySelector('select[name="rule_field"]');
+                        const opSelect = tempRow.querySelector('select[name="rule_operator"]');
+                        const valInput = tempRow.querySelector('input[name="rule_value"]');
+                        
+                        // Select correct option by text
+                        Array.from(fieldSelect.options).forEach(opt => {
+                            if (opt.text.trim() === rule.field) {
+                                opt.selected = true;
+                            }
+                        });
+                        
+                        opSelect.value = rule.operator;
+                        valInput.value = rule.value;
+                        
+                        container.appendChild(tempRow);
+                    });
+                }
+            } catch (e) {
+                console.error("Error parsing rules JSON: ", e);
+            }
+        }
+    }
+
+    function cancelEditLF() {
+        document.getElementById('form_title').innerHTML = '<i class="fa-solid fa-plus text-brand-500"></i> Create LF';
+        const form = document.getElementById('lf_form');
+        form.action = originalAction;
+        
+        document.getElementById('btn_submit_lf').textContent = 'Create Labeling Function';
+        document.getElementById('btn_cancel_edit').classList.add('hidden');
+        
+        document.getElementById('lf_name').value = '';
+        document.getElementById('lf_desc').value = '';
+        document.getElementById('lf_target').value = '';
+        
+        // Reset rules
+        resetRulesContainer();
+        
+        // Reset python code
+        document.getElementById('lf_code').value = `def lf(metadata):\n    region = metadata.get('Region', '').strip().lower()\n    century = float(metadata.get('Century', 0) or 0)\n    \n    if 'south india' in region and century <= 15:\n        return 'Grantha'\n        \n    return None`;
+        
+        switchLFMode('rule');
+    }
+
+    function resetRulesContainer() {
+        const container = document.getElementById('rules_container');
+        container.innerHTML = `
+            <div class="grid grid-cols-12 gap-2 items-center rule-row">
+                <div class="col-span-5">
+                    <select name="rule_field" required class="w-full px-2 py-1.5 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-[10px] focus:ring-brand-500">
+                        <option value="" disabled selected>Field</option>
+                        {% for f in fields %}
+                            <option value="{{ f.id }}">{{ f.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-span-3">
+                    <select name="rule_operator" required class="w-full px-2 py-1.5 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-[10px] focus:ring-brand-500">
+                        <option value="equals">Equals</option>
+                        <option value="contains">Contains</option>
+                        <option value="in_range">Range</option>
+                    </select>
+                </div>
+                <div class="col-span-4">
+                    <input type="text" name="rule_value" required placeholder="Value" class="w-full px-2 py-1.5 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500 text-[10px]">
+                </div>
+            </div>
+        `;
+    }
+</script>
+{% endblock %}

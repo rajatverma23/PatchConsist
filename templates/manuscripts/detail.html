@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+{% block title %}Folio Details - Page {{ image.page_number }} - Gyanbharatam{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+    <!-- Breadcrumbs/Back -->
+    <div class="flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+            <a href="{% url 'manuscript_workspace' %}?project={{ project.id }}" class="hover:text-white transition-colors">Workspace</a>
+            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+            <span class="text-slate-200">{{ image.manuscript.title }}</span>
+            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+            <span class="text-brand-500">Page {{ image.page_number }}</span>
+        </div>
+        <a href="{% url 'manuscript_workspace' %}?project={{ project.id }}" class="text-xs font-semibold text-slate-300 hover:text-white transition-colors">
+            <i class="fa-solid fa-circle-chevron-left mr-1"></i>Back to Grid
+        </a>
+    </div>
+
+    <!-- Dual Pane View -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <!-- Left Column: Image Viewer (lg:col-span-7) -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
+            <div class="glass-card rounded-2xl overflow-hidden flex flex-col min-h-[500px] max-h-[70vh] relative bg-slate-950/80 border border-slate-900 shadow-inner">
+                <!-- Viewer Tools Header -->
+                <div class="bg-slate-900/60 border-b border-slate-900/80 px-4 py-2 flex items-center justify-between text-xs text-slate-400 z-10">
+                    <span class="font-medium"><i class="fa-solid fa-image mr-1.5"></i>Folio Image View</span>
+                    <div class="flex items-center gap-2">
+                        <button onclick="zoomImage(1.2)" class="p-1 hover:text-white transition-colors" title="Zoom In"><i class="fa-solid fa-magnifying-glass-plus text-base"></i></button>
+                        <button onclick="zoomImage(0.8)" class="p-1 hover:text-white transition-colors" title="Zoom Out"><i class="fa-solid fa-magnifying-glass-minus text-base"></i></button>
+                        <button onclick="resetZoom()" class="p-1 hover:text-white transition-colors" title="Reset"><i class="fa-solid fa-compress text-base"></i></button>
+                    </div>
+                </div>
+
+                <!-- Image Viewport -->
+                <div class="flex-1 overflow-auto p-4 flex items-center justify-center relative cursor-grab active:cursor-grabbing" id="imageViewport">
+                    <img src="{{ image.image.url }}" alt="Manuscript Folio" id="zoomableImage" class="max-w-full max-h-full rounded shadow-2xl transition-transform duration-200 origin-center" style="transform: scale(1);">
+                </div>
+            </div>
+            
+            <!-- Quick Info -->
+            <div class="glass-card p-4 rounded-xl text-xs text-slate-400 flex justify-between">
+                <span>Uploaded: {{ image.created_at|date:"M d, Y H:i" }}</span>
+                <span>Resolution: Page {{ image.page_number }}</span>
+            </div>
+        </div>
+
+        <!-- Right Column: Forms & Details (lg:col-span-5) -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+            <!-- Dynamic Metadata Form -->
+            <div class="glass-card p-6 rounded-2xl space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-white uppercase tracking-widest flex items-center gap-1.5">
+                        <i class="fa-solid fa-database text-brand-500"></i>Folio Metadata
+                    </h3>
+                    <span class="text-[10px] text-slate-500 font-medium">Configured at project-level</span>
+                </div>
+                
+                <form method="POST" action="{% url 'save_image_metadata' image.id %}" class="space-y-4">
+                    {% csrf_token %}
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {% for fd in field_data %}
+                            <div class="space-y-1">
+                                <label for="field_{{ fd.definition.id }}" class="block text-[11px] font-semibold text-slate-400">
+                                    {{ fd.definition.name }} {% if fd.definition.required %}<span class="text-red-400">*</span>{% endif %}
+                                </label>
+                                
+                                {% if fd.definition.field_type == 'text' %}
+                                    <input type="text" id="field_{{ fd.definition.id }}" name="field_{{ fd.definition.id }}" value="{{ fd.value }}" {% if fd.definition.required %}required{% endif %} class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 text-xs focus:ring-brand-500">
+                                
+                                {% elif fd.definition.field_type == 'number' %}
+                                    <input type="number" id="field_{{ fd.definition.id }}" name="field_{{ fd.definition.id }}" value="{{ fd.value }}" {% if fd.definition.required %}required{% endif %} class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 text-xs focus:ring-brand-500">
+                                
+                                {% elif fd.definition.field_type == 'boolean' %}
+                                    <input type="checkbox" id="field_{{ fd.definition.id }}" name="field_{{ fd.definition.id }}" {% if fd.value == 'on' or fd.value == True %}checked{% endif %} class="w-4 h-4 rounded border-slate-700 bg-slate-950 focus:ring-brand-500 cursor-pointer">
+                                
+                                {% elif fd.definition.field_type == 'date' %}
+                                    <input type="date" id="field_{{ fd.definition.id }}" name="field_{{ fd.definition.id }}" value="{{ fd.value }}" {% if fd.definition.required %}required{% endif %} class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 text-xs focus:ring-brand-500">
+                                
+                                {% elif fd.definition.field_type == 'long text' %}
+                                    <textarea id="field_{{ fd.definition.id }}" name="field_{{ fd.definition.id }}" rows="2" {% if fd.definition.required %}required{% endif %} class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 text-xs focus:ring-brand-500">{{ fd.value }}</textarea>
+                                
+                                {% elif fd.definition.field_type == 'dropdown' %}
+                                    <select id="field_{{ fd.definition.id }}" name="field_{{ fd.definition.id }}" {% if fd.definition.required %}required{% endif %} class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-xs focus:ring-brand-500">
+                                        <option value="">-- Select --</option>
+                                        {% for opt in fd.options %}
+                                            <option value="{{ opt }}" {% if opt == fd.value %}selected{% endif %}>{{ opt }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    
+                                {% elif fd.definition.field_type == 'multi-select' %}
+                                    <select id="field_{{ fd.definition.id }}" name="field_{{ fd.definition.id }}" multiple {% if fd.definition.required %}required{% endif %} class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-xs focus:ring-brand-500 min-h-[60px]">
+                                        {% for opt in fd.options %}
+                                            <option value="{{ opt }}" {% if opt in fd.value %}selected{% endif %}>{{ opt }}</option>
+                                        {% endfor %}
+                                    </select>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <div class="flex justify-end pt-2">
+                        <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-semibold text-xs transition-colors">
+                            Save Metadata
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Manual Annotation / Labeling Form -->
+            <div class="glass-card p-6 rounded-2xl space-y-4">
+                <h3 class="text-sm font-bold text-white uppercase tracking-widest flex items-center gap-1.5">
+                    <i class="fa-solid fa-pen-nib text-accent-500"></i>Add Manual Annotation
+                </h3>
+                
+                <form method="POST" action="{% url 'add_annotation' image.id %}" class="space-y-4">
+                    {% csrf_token %}
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="space-y-1">
+                            <label for="anno_label" class="block text-[11px] font-semibold text-slate-400">Class Label</label>
+                            <select id="anno_label" name="label" required class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-300 text-xs focus:ring-brand-500">
+                                <option value="" disabled selected>-- Select Script Class --</option>
+                                {% for lbl in labels %}
+                                    <option value="{{ lbl.id }}">{{ lbl.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label for="anno_conf" class="block text-[11px] font-semibold text-slate-400">Confidence (0.0 - 1.0)</label>
+                            <input type="number" step="0.1" min="0.0" max="1.0" id="anno_conf" name="confidence" value="1.0" required class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 text-xs focus:ring-brand-500">
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <label for="anno_notes" class="block text-[11px] font-semibold text-slate-400">Notes / Remarks</label>
+                        <textarea id="anno_notes" name="notes" rows="2" placeholder="Scribe character quirks, variant ligatures..." class="w-full px-3 py-2 border border-slate-700 bg-slate-950/60 rounded-lg text-slate-200 text-xs focus:ring-brand-500"></textarea>
+                    </div>
+                    <div class="flex items-center justify-between pt-2">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" id="anno_gold" name="is_gold" class="w-4 h-4 rounded border-slate-700 bg-slate-950 focus:ring-brand-500 cursor-pointer">
+                            <label for="anno_gold" class="text-xs text-slate-300 font-semibold select-none cursor-pointer flex items-center gap-1">
+                                <i class="fa-solid fa-award text-emerald-500"></i>Mark as Gold Standard
+                            </label>
+                        </div>
+                        <button type="submit" class="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-lg font-semibold text-xs shadow shadow-brand-600/20 transition-all">
+                            Submit Annotation
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Annotation History -->
+            <div class="glass-card p-6 rounded-2xl space-y-4 flex-1 flex flex-col min-h-[250px]">
+                <h3 class="text-sm font-bold text-white uppercase tracking-widest flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-slate-500"></i>Annotation History
+                </h3>
+                
+                <div class="space-y-3 overflow-y-auto max-h-[300px] flex-1 pr-1">
+                    {% for anno in annotations %}
+                        <div class="p-3.5 rounded-xl bg-slate-900/60 border {% if anno.is_gold %}border-emerald-500/30 bg-emerald-950/5{% else %}border-slate-800{% endif %} flex flex-col gap-2 relative">
+                            <!-- Label Badge and Gold Toggle -->
+                            <div class="flex items-center justify-between">
+                                <span class="px-2.5 py-0.5 rounded text-xs font-bold text-slate-950 flex items-center gap-1.5" style="background-color: {{ anno.label.color }};">
+                                    {{ anno.label.name }}
+                                </span>
+                                
+                                <div class="flex items-center gap-2">
+                                    {% if not anno.is_gold %}
+                                        <a href="{% url 'mark_gold' image.id anno.id %}" class="text-[10px] font-semibold text-slate-400 hover:text-emerald-400 transition-colors" title="Mark as verified gold standard">
+                                            <i class="fa-solid fa-award mr-0.5"></i>Make Gold
+                                        </a>
+                                    {% else %}
+                                        <span class="text-[10px] font-bold text-emerald-400 flex items-center gap-0.5">
+                                            <i class="fa-solid fa-award"></i>Gold Standard
+                                        </span>
+                                    {% endif %}
+                                    <span class="text-slate-600 text-xs">|</span>
+                                    <a href="{% url 'delete_annotation' image.id anno.id %}" class="text-slate-500 hover:text-red-400 transition-colors" title="Delete annotation">
+                                        <i class="fa-solid fa-trash-can text-[11px]"></i>
+                                    </a>
+                                </div>
+                            </div>
+                            
+                            <!-- Notes -->
+                            {% if anno.notes %}
+                                <p class="text-xs text-slate-300 italic">"{{ anno.notes }}"</p>
+                            {% endif %}
+                            
+                            <!-- Annotator & Time -->
+                            <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-900/40">
+                                <span>By: <span class="font-medium text-slate-400">{{ anno.annotator.username }}</span></span>
+                                <span>Conf: <span class="font-medium text-slate-400">{{ anno.confidence }}</span> &bull; {{ anno.timestamp|date:"M d, Y H:i" }}</span>
+                            </div>
+                        </div>
+                    {% empty %}
+                        <div class="text-center py-12 text-slate-600 text-xs">No annotations submitted yet. Add your manual annotation above.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // In-memory zoom configuration
+    let zoomLevel = 1.0;
+    const img = document.getElementById('zoomableImage');
+
+    function zoomImage(factor) {
+        zoomLevel = zoomLevel * factor;
+        // Bound zoom level between 0.5 and 5
+        zoomLevel = Math.max(0.5, Math.min(5, zoomLevel));
+        applyZoom();
+    }
+
+    function resetZoom() {
+        zoomLevel = 1.0;
+        applyZoom();
+    }
+
+    function applyZoom() {
+        img.style.transform = `scale(${zoomLevel})`;
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard - Gyanbharatam Paleography{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <h1 class="text-3xl font-bold tracking-tight text-white">Welcome back, {{ user.username }}</h1>
+            <p class="text-slate-400 mt-1">AI-assisted Indic paleography detection and weak supervision workspace.</p>
+        </div>
+        <div class="flex gap-3">
+            <button onclick="document.getElementById('createProjectModal').classList.remove('hidden')" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-sm font-semibold text-white shadow-md shadow-brand-600/20 transition-all">
+                <i class="fa-solid fa-plus mr-1.5"></i>Create Project
+            </button>
+        </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between">
+            <span class="text-xs font-semibold text-brand-500 uppercase tracking-widest">Projects</span>
+            <div class="mt-4 flex items-baseline gap-2">
+                <span class="text-3xl font-bold">{{ total_projects }}</span>
+                <i class="fa-solid fa-folder text-slate-600 text-lg ml-auto"></i>
+            </div>
+        </div>
+        
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between">
+            <span class="text-xs font-semibold text-brand-500 uppercase tracking-widest">Manuscripts</span>
+            <div class="mt-4 flex items-baseline gap-2">
+                <span class="text-3xl font-bold">{{ total_manuscripts }}</span>
+                <i class="fa-solid fa-book text-slate-600 text-lg ml-auto"></i>
+            </div>
+        </div>
+        
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between">
+            <span class="text-xs font-semibold text-brand-500 uppercase tracking-widest">Extracted Folios</span>
+            <div class="mt-4 flex items-baseline gap-2">
+                <span class="text-3xl font-bold">{{ total_images }}</span>
+                <i class="fa-solid fa-file-image text-slate-600 text-lg ml-auto"></i>
+            </div>
+        </div>
+        
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between">
+            <span class="text-xs font-semibold text-brand-500 uppercase tracking-widest">Annotations</span>
+            <div class="mt-4 flex items-baseline gap-2">
+                <span class="text-3xl font-bold">{{ total_annotations }}</span>
+                <i class="fa-solid fa-pen-fancy text-slate-600 text-lg ml-auto"></i>
+            </div>
+        </div>
+        
+        <div class="glass-card p-6 rounded-2xl flex flex-col justify-between col-span-2 lg:col-span-1">
+            <span class="text-xs font-semibold text-emerald-500 uppercase tracking-widest">Gold Standard</span>
+            <div class="mt-4 flex items-baseline gap-2">
+                <span class="text-3xl font-bold text-emerald-400">{{ gold_annotations }}</span>
+                <i class="fa-solid fa-award text-emerald-600 text-lg ml-auto"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Projects and Recent Training Runs Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Projects Column -->
+        <div class="lg:col-span-2 space-y-4">
+            <h2 class="text-xl font-bold text-white"><i class="fa-solid fa-folder-open mr-2 text-brand-500"></i>Active Projects</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% for project in projects %}
+                    <div class="glass-card p-6 rounded-2xl hover:border-brand-500/30 transition-all flex flex-col justify-between group">
+                        <div>
+                            <h3 class="font-bold text-lg text-white group-hover:text-brand-500 transition-colors">{{ project.name }}</h3>
+                            <p class="text-sm text-slate-400 mt-1 line-clamp-2 h-10">{{ project.description|default:"No description provided." }}</p>
+                        </div>
+                        <div class="mt-6 pt-4 border-t border-slate-900 flex items-center justify-between text-xs text-slate-500">
+                            <span>Labels: {{ project.labels.count }}</span>
+                            <div class="flex gap-2">
+                                <a href="{% url 'project_settings' project.id %}" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"><i class="fa-solid fa-cog"></i></a>
+                                <a href="{% url 'manuscript_workspace' %}?project={{ project.id }}" class="px-3.5 py-1 rounded bg-brand-950/40 text-brand-400 border border-brand-500/20 hover:bg-brand-500 hover:text-white transition-all">Open</a>
+                            </div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="glass-card p-8 rounded-2xl text-center col-span-2 text-slate-400">
+                        <i class="fa-solid fa-folder-open text-3xl mb-3 block text-slate-600"></i>
+                        No projects created yet. Click "Create Project" to get started!
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Recent Runs Column -->
+        <div class="space-y-4">
+            <h2 class="text-xl font-bold text-white"><i class="fa-solid fa-clock-rotate-left mr-2 text-accent-500"></i>Recent Runs</h2>
+            <div class="glass-card p-6 rounded-2xl space-y-4">
+                {% for run in recent_runs %}
+                    <div class="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 flex flex-col gap-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-semibold text-white">{{ run.dataset.project.name }}</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider 
+                                {% if run.status == 'completed' %}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
+                                {% elif run.status == 'failed' %}bg-red-500/10 text-red-400 border border-red-500/20
+                                {% elif run.status == 'running' %}bg-yellow-500/10 text-yellow-400 border border-yellow-500/20 animate-pulse
+                                {% else %}bg-slate-800 text-slate-400 border border-slate-700{% endif %}">
+                                {{ run.status }}
+                            </span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-500">
+                            <span>Method: {{ run.spear_approach }}</span>
+                            <span>{{ run.created_at|timesince }} ago</span>
+                        </div>
+                        {% if run.status == 'completed' %}
+                            <a href="{% url 'predictions_explorer' %}?run={{ run.id }}" class="text-xs text-brand-500 hover:underline mt-1 block"><i class="fa-solid fa-chart-simple mr-1"></i>View Predictions</a>
+                        {% endif %}
+                    </div>
+                {% empty %}
+                    <div class="text-center text-slate-500 py-6 text-sm">
+                        No training runs started yet.
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Project Modal -->
+    <div id="createProjectModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+        <div class="glass-card max-w-md w-full rounded-2xl shadow-2xl p-6 relative">
+            <button onclick="document.getElementById('createProjectModal').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition-colors">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <h3 class="text-xl font-bold text-white mb-4">Create New Project</h3>
+            <form method="POST" action="{% url 'project_create' %}" class="space-y-4">
+                {% csrf_token %}
+                <div>
+                    <label for="modal_name" class="block text-sm font-medium text-slate-300 mb-1">Project Name</label>
+                    <input type="text" id="modal_name" name="name" required class="w-full px-3 py-2 border border-slate-700 bg-slate-900/60 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm" placeholder="e.g. Grantha vs Nandinagari Classification">
+                </div>
+                <div>
+                    <label for="modal_desc" class="block text-sm font-medium text-slate-300 mb-1">Description</label>
+                    <textarea id="modal_desc" name="description" rows="3" class="w-full px-3 py-2 border border-slate-700 bg-slate-900/60 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm" placeholder="Briefly describe the task..."></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="document.getElementById('createProjectModal').classList.add('hidden')" class="px-4 py-2 text-sm font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg bg-brand-600 hover:bg-brand-500 text-white transition-colors">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
