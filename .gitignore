@@ -6,3 +6,4 @@ data/*
 data/Manuscript ss-20260527T135734Z-3-001.zip
 data/Manuscript ss-20260527T135734Z-3-001.zip
 db.sqlite3
+db_backup.sqlite3
