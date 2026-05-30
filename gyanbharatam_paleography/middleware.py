@@ -11,4 +11,7 @@ class StripSubpathMiddleware:
             stripped = request.path_info[len(prefix):] or '/'
             request.path_info = stripped
             request.META['PATH_INFO'] = stripped
+            # Recalculate request.path to avoid doubled prefixes in redirects
+            request.path = '%s%s' % (request.environ.get('SCRIPT_NAME', ''), request.path_info)
+                
         return self.get_response(request)

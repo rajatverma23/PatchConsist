@@ -150,6 +150,7 @@ STATIC_URL = '/gbpaleo/static/'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/gbpaleo/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
