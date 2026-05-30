@@ -92,9 +92,9 @@ def main():
     all_imported_images = []
     label_objs = {}
     
-    # Check if project already has images in the database
-    if project and ManuscriptImage.objects.filter(manuscript__project=project).count() > 0:
-        print(f"Project '{project_name}' already exists in database with images. Skipping import step and loading from DB...")
+    # Check if project already has images in the database and is complete
+    if project and ManuscriptImage.objects.filter(manuscript__project=project).count() == 2683:
+        print(f"Project '{project_name}' already exists in database with all 2683 images. Skipping import step and loading from DB...")
         all_imported_images = list(ManuscriptImage.objects.filter(manuscript__project=project))
         
         # Load unique centuries
@@ -114,131 +114,133 @@ def main():
             century_groups[cent].append(img)
             
     else:
-        # Delete project and recreate it if starting fresh
+        # Delete project and recreate it if starting fresh or incomplete
         Project.objects.filter(name=project_name).delete()
         project = Project.objects.create(name=project_name, description="Dating manuscripts using weak supervision.", owner=user)
         print(f"Created Project: {project.name}")
 
-        print("\n=== STEP 2: Loading CSV and Mapping ZIP ===")
-        with zipfile.ZipFile(ZIP_PATH, "r") as zf:
-            namelist = zf.namelist()
-            
-            # Index ZIP files by (century, manuscript_name) -> list of file paths
-            zip_manuscripts = {}
-            for name in namelist:
-                if name.startswith("Manuscript ss/") and not name.endswith("/"):
-                    parts = name.split("/")
-                    if len(parts) >= 4:
-                        century = clean_string(parts[1])
-                        ms_name = clean_string(parts[2])
-                        key = (century, ms_name)
-                        if key not in zip_manuscripts:
-                            zip_manuscripts[key] = []
-                        zip_manuscripts[key].append(name)
-            
-            # Load CSV
-            rows = []
-            with open(CSV_PATH, mode="r", encoding="utf-8") as f:
-                reader = csv.reader(f)
-                header = next(reader)
-                for row in reader:
-                    if row and row[0].strip():
-                        rows.append(row)
-                        
-            print(f"Loaded {len(rows)} metadata entries from CSV.")
-            
-            # Map CSV rows to ZIP files
-            mapped_manuscripts = [] # list of dicts
-            unique_centuries = set()
-            
-            for row in rows:
-                sr_no = row[0].strip()
-                date = normalize_century_name(row[1])
-                title = row[2].strip()
-                ss_folder = row[8].strip()
+        print("\n=== STEP 2: Running DP Sequence Alignment with CSV ===")
+        # Load CSV
+        rows = []
+        with open(CSV_PATH, mode="r", encoding="utf-8") as f:
+            reader = csv.reader(f)
+            header = next(reader)
+            for row in reader:
+                if row and row[0].strip():
+                    rows.append(row)
+        print(f"Loaded {len(rows)} metadata entries from CSV.")
+
+        # Read actual page counts from physical folders on disk
+        disk_counts = []
+        for x in range(1, 120):
+            path = f"media/manuscripts/manuscript_{x}/pages"
+            if os.path.exists(path):
+                disk_counts.append((x, len(os.listdir(path))))
+            else:
+                disk_counts.append((x, -1))
+
+        n_csv = len(rows)
+        n_disk = len(disk_counts)
+
+        memo = {}
+        def get_alignment(i, j):
+            if j == n_disk:
+                return (n_csv - i) * 1000, []
+            if i == n_csv:
+                return 1e9, []
                 
-                century_clean = clean_string(date)
+            state = (i, j)
+            if state in memo:
+                return memo[state]
                 
-                # Find the ZIP files
-                zip_files = []
-                matched_key = None
-                
-                # Match strategy 1: Ss folder / title with century
-                for cand in [ss_folder, title]:
-                    if not cand or cand.upper() == "NA" or cand.startswith("https://"):
-                        continue
-                    cand_clean = clean_string(cand)
-                    key = (century_clean, cand_clean)
-                    if key in zip_manuscripts:
-                        zip_files = zip_manuscripts[key]
-                        matched_key = key
-                        break
-                        
-                # Match strategy 2: Title across any century (if century was mistyped in CSV)
-                if not zip_files:
-                    for cand in [ss_folder, title]:
-                        if not cand or cand.upper() == "NA" or cand.startswith("https://"):
-                            continue
-                        cand_clean = clean_string(cand)
-                        for (z_cent, z_name), files in zip_manuscripts.items():
-                            if z_name == cand_clean:
-                                zip_files = files
-                                matched_key = (z_cent, z_name)
-                                # Correct the century name based on zip folder name
-                                date = parts[1].strip() if len(files[0].split("/")) >= 2 else date
-                                break
-                        if zip_files:
-                            break
-                            
-                if zip_files:
-                    unique_centuries.add(date)
-                    mapped_manuscripts.append({
-                        "sr_no": sr_no,
-                        "date": date,
-                        "title": title,
-                        "zip_files": zip_files
-                    })
+            # Option 1: Skip rows[i]
+            cost_skip, path_skip = get_alignment(i + 1, j)
+            cost_skip += 100000 # very high skip penalty to prioritize matching everything on disk
+            
+            # Option 2: Match rows[i] with disk_counts[j]
+            try:
+                csv_count = int(rows[i][6].strip())
+            except:
+                csv_count = -1
+            disk_count = disk_counts[j][1]
+            
+            cost_match = 1e9
+            path_match = []
+            if csv_count != -1 and disk_count != -1:
+                diff = abs(csv_count - disk_count)
+                if diff <= 3:
+                    match_cost = diff ** 2
+                elif diff <= 11:
+                    match_cost = diff ** 2 + 1000
+                else:
+                    match_cost = 1e9
                     
-            print(f"Successfully mapped {len(mapped_manuscripts)} / {len(rows)} manuscripts to ZIP files.")
-            print(f"Distinct Dating Classes (Centuries): {sorted(list(unique_centuries))}")
+                if match_cost < 1e9:
+                    rest_cost, rest_path = get_alignment(i + 1, j + 1)
+                    cost_match = match_cost + rest_cost
+                    path_match = [(disk_counts[j][0], i, rows[i], csv_count, disk_count)] + rest_path
+                
+            if cost_skip <= cost_match:
+                res = (cost_skip, path_skip)
+            else:
+                res = (cost_match, path_match)
+                
+            memo[state] = res
+            return res
+
+        cost, path = get_alignment(0, 0)
+        print(f"DP Sequence Alignment Cost: {cost:.2f}, Matched Manuscripts: {len(path)}")
+
+        mapped_manuscripts = []
+        unique_centuries = set()
+        for man_id, csv_idx, csv_row, csv_count, disk_count in path:
+            date = normalize_century_name(csv_row[1])
+            title = csv_row[2].strip()
+            sr_no = csv_row[0].strip()
             
-            # Create Project Labels
-            for cent in unique_centuries:
-                lbl = ProjectLabel.objects.create(project=project, name=cent, color=f"#{random.randint(0, 0xFFFFFF):06x}")
-                label_objs[cent] = lbl
-            print(f"Created {len(label_objs)} Century Project Labels.")
-            
-            print("\n=== STEP 3: Importing Images ===")
-            with transaction.atomic():
-                for ms_data in mapped_manuscripts:
-                    ms = Manuscript.objects.create(
-                        project=project,
-                        title=ms_data["title"],
-                        description=f"CSV Sr. No. {ms_data['sr_no']}, Date: {ms_data['date']}"
+            unique_centuries.add(date)
+            mapped_manuscripts.append({
+                "man_id": man_id,
+                "sr_no": sr_no,
+                "date": date,
+                "title": title
+            })
+
+        print(f"Distinct Dating Classes (Centuries): {sorted(list(unique_centuries))}")
+        
+        # Create Project Labels
+        for cent in unique_centuries:
+            lbl = ProjectLabel.objects.create(project=project, name=cent, color=f"#{random.randint(0, 0xFFFFFF):06x}")
+            label_objs[cent] = lbl
+        print(f"Created {len(label_objs)} Century Project Labels.")
+        
+        print("\n=== STEP 3: Importing Images from Disk ===")
+        from django.conf import settings
+        with transaction.atomic():
+            for ms_data in mapped_manuscripts:
+                ms = Manuscript.objects.create(
+                    id=ms_data["man_id"],
+                    project=project,
+                    title=ms_data["title"],
+                    description=f"CSV Sr. No. {ms_data['sr_no']}, Date: {ms_data['date']}"
+                )
+                
+                manuscript_dir = f"media/manuscripts/manuscript_{ms.id}/pages"
+                filenames = sorted(os.listdir(manuscript_dir))
+                for idx, filename in enumerate(filenames):
+                    page_num = idx + 1
+                    image_relative_path = f"manuscripts/manuscript_{ms.id}/pages/{filename}"
+                    
+                    ms_img = ManuscriptImage(
+                        manuscript=ms,
+                        page_number=page_num,
+                        image=image_relative_path,
+                        metadata={"true_century": ms_data["date"]}
                     )
+                    ms_img.save()
+                    all_imported_images.append(ms_img)
                     
-                    # Sort zip files to maintain page order
-                    sorted_files = sorted(ms_data["zip_files"])
-                    for idx, zip_file_path in enumerate(sorted_files):
-                        page_num = idx + 1
-                        try:
-                            # Read data from zip
-                            img_data = zf.read(zip_file_path)
-                            filename = os.path.basename(zip_file_path)
-                            
-                            ms_img = ManuscriptImage(
-                                manuscript=ms,
-                                page_number=page_num,
-                                metadata={"true_century": ms_data["date"]}
-                            )
-                            # Save file to media root
-                            ms_img.image.save(filename, ContentFile(img_data), save=False)
-                            ms_img.save()
-                            all_imported_images.append(ms_img)
-                        except Exception as e:
-                            print(f"Failed to import {zip_file_path}: {e}")
-                            
-            print(f"Successfully imported {len(all_imported_images)} images into database.")
+        print(f"Successfully imported {len(all_imported_images)} images into database.")
 
     # Stratified Gold Split (Uniform Random Fraction)
     print("\n=== STEP 4: Creating Stratified Gold Label Partition ===")
@@ -527,6 +529,9 @@ def main():
     print("Metadata updated in database.")
 
     print("\n=== STEP 8: Registering Labeling Functions ===")
+    # Clear pre-existing labeling functions to avoid UNIQUE constraint violations on project/name
+    LabelingFunction.objects.filter(project=project).delete()
+    
     lfs = []
     
     # 8.1 ResNet50 Similarity LFs
@@ -610,6 +615,8 @@ def main():
     print(f"Registered {len(lfs)} Labeling Functions (ResNet50 + DINOv2) in Django.")
 
     print("\n=== STEP 9: Creating Training Dataset and Running CAGE ===")
+    TrainingDataset.objects.filter(project=project).delete()
+    
     dataset = TrainingDataset.objects.create(
         project=project,
         name="Manuscript Dating CAGE Dataset",
