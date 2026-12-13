@@ -1,11 +1,22 @@
+# Environment files
 .venv/*
 .env
 *.pyc*
-media/*
-data/*  
-data/Manuscript ss-20260527T135734Z-3-001.zip
-data/Manuscript ss-20260527T135734Z-3-001.zip
-db.sqlite3
-db_backup.sqlite3
-.antigravitycli/
 
+# Temporary files
+tmp*
+*/__pycaces__/
+*/*/__pycache__/
+*/__pycache__/
+*.log
+
+# Results and logs files
+logs/*
+runs/*
+results/*
+
+# Data files
+dataset/* 
+
+# Markdown files
+IMPROVEMENTS.md
